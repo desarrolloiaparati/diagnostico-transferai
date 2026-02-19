@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnóstico de Madurez · TransferAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f1923;
+    --ink-soft: #3a4a58;
+    --paper: #f5f2ec;
+    --paper-warm: #ede9e1;
+    --accent: #1a5c8a;
+    --accent-light: #2b7bb5;
+    --gold: #c4873a;
+    --gold-light: #e8a94d;
+    --success: #1a7a5a;
+    --warn: #b84c2a;
+    --line: rgba(15,25,35,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE TEXTURE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── HEADER ─── */
+  .site-header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 18px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(245,242,236,0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .logo span { color: var(--gold); }
+
+  .header-badge {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+    padding: 6px 14px;
+    border-radius: 100px;
+  }
+
+  /* ─── PROGRESS BAR ─── */
+  .progress-track {
+    position: fixed;
+    top: 61px; left: 0; right: 0;
+    height: 3px;
+    background: var(--line);
+    z-index: 99;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    width: 0%;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen {
+    display: none;
+    min-height: 100vh;
+    padding-top: 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .screen.active { display: flex; }
+
+  /* ─── HERO SCREEN ─── */
+  #screen-hero {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 120px 24px 80px;
+    text-align: center;
+  }
+
+  .hero-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .hero-eyebrow::before, .hero-eyebrow::after {
+    content: '';
+    width: 32px;
+    height: 1px;
+    background: var(--gold);
+    opacity: 0.5;
+  }
+
+  .hero-title {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(2.4rem, 5vw, 4rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    max-width: 720px;
+    margin-bottom: 20px;
+  }
+
+  .hero-title em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .hero-sub {
+    font-size: 1.05rem;
+    font-weight: 300;
+    color: var(--ink-soft);
+    max-width: 520px;
+    line-height: 1.7;
+    margin-bottom: 48px;
+  }
+
+  .hero-meta {
+    display: flex;
+    gap: 32px;
+    justify-content: center;
+    margin-bottom: 52px;
+    flex-wrap: wrap;
+  }
+
+  .meta-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+  }
+
+  .meta-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+
+  /* ─── REGISTER FORM ─── */
+  .register-card {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 40px;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 8px 48px rgba(15,25,35,0.08);
+  }
+
+  .register-card h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+
+  .register-card p {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    margin-bottom: 28px;
+    line-height: 1.6;
+  }
+
+  .field {
+    margin-bottom: 16px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+  }
+
+  .field input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    color: var(--ink);
+    background: var(--paper);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(26,92,138,0.1);
+    background: white;
+  }
+
+  .field input.error {
+    border-color: var(--warn);
+    box-shadow: 0 0 0 3px rgba(184,76,42,0.1);
+  }
+
+  .field-error {
+    font-size: 0.75rem;
+    color: var(--warn);
+    margin-top: 6px;
+    display: none;
+  }
+
+  .field-error.visible { display: block; }
+
+  .checkbox-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 20px 0 24px;
+  }
+
+  .checkbox-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .checkbox-row label {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    cursor: pointer;
+  }
+
+  .checkbox-row a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  /* ─── BUTTONS ─── */
+  .btn-primary {
+    width: 100%;
+    padding: 15px 24px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-light);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(26,92,138,0.3);
+  }
+
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-primary svg { width: 18px; height: 18px; }
+
+  /* ─── QUIZ SCREEN ─── */
+  #screen-quiz {
+    flex-direction: column;
+    align-items: center;
+    padding: 100px 24px 80px;
+  }
+
+  .quiz-container {
+    max-width: 720px;
+    width: 100%;
+  }
+
+  .dimension-header {
+    margin-bottom: 36px;
+  }
+
+  .dimension-number {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+
+  .dimension-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.8rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .dimension-desc {
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  .question-block {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 16px;
+    transition: box-shadow 0.2s;
+  }
+
+  .question-block:hover {
+    box-shadow: 0 4px 20px rgba(15,25,35,0.06);
+  }
+
+  .question-text {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1.5;
+    margin-bottom: 20px;
+  }
+
+  .question-hint {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    font-style: italic;
+    margin-bottom: 16px;
+    margin-top: -12px;
+    line-height: 1.5;
+  }
+
+  .options-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .option-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+  }
+
+  .option-btn:hover {
+    border-color: var(--accent);
+    background: rgba(26,92,138,0.04);
+  }
+
+  .option-btn.selected {
+    border-color: var(--accent);
+    background: rgba(26,92,138,0.08);
+  }
+
+  .option-btn.selected .option-marker {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .option-marker {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    transition: all 0.15s;
+    margin-top: 1px;
+  }
+
+  .option-label {
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+
+  .option-score {
+    margin-left: auto;
+    font-size: 0.7rem;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    padding-top: 3px;
+    display: none;
+  }
+
+  .quiz-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 32px;
+    gap: 16px;
+  }
+
+  .btn-secondary {
+    padding: 13px 24px;
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--ink-soft);
+    color: var(--ink);
+  }
+
+  .btn-next {
+    padding: 13px 32px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-next:hover {
+    background: var(--accent-light);
+    transform: translateY(-1px);
+  }
+
+  .btn-next:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ─── LIVE SCORE WIDGET ─── */
+  .score-widget {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--ink);
+    color: white;
+    border-radius: 16px;
+    padding: 18px 22px;
+    box-shadow: 0 8px 32px rgba(15,25,35,0.25);
+    z-index: 50;
+    min-width: 160px;
+    display: none;
+  }
+
+  .score-widget.visible { display: block; }
+
+  .score-widget-label {
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 6px;
+  }
+
+  .score-widget-number {
+    font-family: 'Fraunces', serif;
+    font-size: 2rem;
+    font-weight: 600;
+    color: white;
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .score-widget-number span {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.4);
+  }
+
+  .score-widget-bar {
+    margin-top: 10px;
+    height: 3px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .score-widget-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-light), var(--gold));
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* ─── RESULT SCREEN ─── */
+  #screen-result {
+    flex-direction: column;
+    align-items: center;
+    padding: 100px 24px 80px;
+  }
+
+  .result-container {
+    max-width: 800px;
+    width: 100%;
+  }
+
+  .result-header {
+    text-align: center;
+    margin-bottom: 52px;
+  }
+
+  .result-level-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 20px;
+    border-radius: 100px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .level-0 { background: rgba(184,76,42,0.1); color: var(--warn); }
+  .level-1 { background: rgba(196,135,58,0.12); color: var(--gold); }
+  .level-2 { background: rgba(26,92,138,0.1); color: var(--accent); }
+  .level-3 { background: rgba(26,122,90,0.1); color: var(--success); }
+
+  .result-score-big {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(4rem, 10vw, 6.5rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .result-score-big span {
+    font-size: 0.35em;
+    color: var(--ink-soft);
+    font-weight: 300;
+  }
+
+  .result-level-name {
+    font-family: 'Fraunces', serif;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+
+  .result-level-desc {
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+    max-width: 560px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+
+  /* ─── RADAR CHART ─── */
+  .radar-section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 36px;
+    margin-bottom: 24px;
+  }
+
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 28px;
+  }
+
+  .dimension-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dim-bar-row {
+    display: grid;
+    grid-template-columns: 180px 1fr 48px;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .dim-bar-label {
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    line-height: 1.3;
+  }
+
+  .dim-bar-track {
+    height: 6px;
+    background: var(--paper-warm);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .dim-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .dim-bar-score {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink);
+    text-align: right;
+  }
+
+  /* ─── ALERTS ─── */
+  .alerts-section {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 36px;
+    margin-bottom: 24px;
+  }
+
+  .alert-card {
+    display: flex;
+    gap: 16px;
+    padding: 20px;
+    background: var(--paper);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    border-left: 3px solid var(--warn);
+  }
+
+  .alert-card.medium { border-left-color: var(--gold); }
+  .alert-card.info { border-left-color: var(--accent); }
+
+  .alert-icon {
+    font-size: 1.2rem;
+    line-height: 1;
+    margin-top: 2px;
+  }
+
+  .alert-content h4 {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .alert-content p {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    line-height: 1.5;
+  }
+
+  /* ─── CTA SECTION ─── */
+  .cta-section {
+    background: var(--ink);
+    border-radius: 16px;
+    padding: 44px;
+    text-align: center;
+    color: white;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-section::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: rgba(26,92,138,0.3);
+  }
+
+  .cta-section::after {
+    content: '';
+    position: absolute;
+    bottom: -40px; left: -40px;
+    width: 150px; height: 150px;
+    border-radius: 50%;
+    background: rgba(196,135,58,0.2);
+  }
+
+  .cta-section h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .cta-section p {
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.7);
+    max-width: 480px;
+    margin: 0 auto 28px;
+    line-height: 1.7;
+    position: relative;
+    z-index: 1;
+  }
+
+  .cta-pills {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+  }
+
+  .cta-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border-radius: 100px;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  .cta-pill.primary {
+    background: var(--gold);
+    color: var(--ink);
+  }
+
+  .cta-pill.secondary {
+    background: rgba(255,255,255,0.1);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  /* ─── CONFIRM SCREEN ─── */
+  #screen-confirm {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 120px 24px;
+    text-align: center;
+  }
+
+  .confirm-icon {
+    width: 72px;
+    height: 72px;
+    background: rgba(26,122,90,0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 28px;
+    font-size: 2rem;
+  }
+
+  .confirm-title {
+    font-family: 'Fraunces', serif;
+    font-size: 1.8rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+
+  .confirm-text {
+    font-size: 0.95rem;
+    color: var(--ink-soft);
+    max-width: 420px;
+    line-height: 1.7;
+    margin-bottom: 8px;
+  }
+
+  /* ─── UTILITY ─── */
+  .divider {
+    height: 1px;
+    background: var(--line);
+    margin: 28px 0;
+  }
+
+  @media (max-width: 600px) {
+    .site-header { padding: 16px 20px; }
+    .register-card { padding: 28px 24px; }
+    .quiz-container, .result-container { max-width: 100%; }
+    .question-block { padding: 20px; }
+    .score-widget { bottom: 16px; right: 16px; }
+    .dim-bar-row { grid-template-columns: 120px 1fr 40px; }
+    .cta-section { padding: 32px 24px; }
+  }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .fade-up {
+    animation: fadeUp 0.5s cubic-bezier(0.4,0,0.2,1) both;
+  }
+
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.1s; }
+  .stagger-3 { animation-delay: 0.15s; }
+  .stagger-4 { animation-delay: 0.2s; }
+  .stagger-5 { animation-delay: 0.25s; }
+
+  /* hidden */
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="site-header">
+  <a href="#" class="logo">Transfer<span>AI</span></a>
+  <span class="header-badge">Diagnóstico de Madurez · Transfiere 2026</span>
+</header>
+
+<!-- PROGRESS -->
+<div class="progress-track">
+  <div class="progress-fill" id="progressFill"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SCREEN 1: HERO + REGISTRO
+═══════════════════════════════════════════ -->
+<div class="screen active" id="screen-hero">
+  <div class="hero-eyebrow">Foro Transfiere 2026 · Málaga</div>
+
+  <h1 class="hero-title fade-up">
+    ¿Cuánto conocimiento de tu universidad<br>
+    <em>llega realmente</em> a las empresas?
+  </h1>
+
+  <p class="hero-sub fade-up stagger-1">
+    Evalúa en 4 minutos el nivel de madurez de tu Oficina de Transferencia de Conocimiento. Recibirás un informe personalizado con tus puntos críticos y recomendaciones concretas.
+  </p>
+
+  <div class="hero-meta fade-up stagger-2">
+    <div class="meta-item"><span class="meta-dot"></span> 6 dimensiones de análisis</div>
+    <div class="meta-item"><span class="meta-dot"></span> 18 preguntas de evidencia</div>
+    <div class="meta-item"><span class="meta-dot"></span> Informe personalizado en &lt;2h</div>
+  </div>
+
+  <div class="register-card fade-up stagger-3">
+    <h3>Accede al diagnóstico</h3>
+    <p>Introduce tus datos para recibir tu informe detallado por email al finalizar.</p>
+
+    <div class="field">
+      <label>Nombre completo</label>
+      <input type="text" id="reg-name" placeholder="Ej. María García López">
+      <div class="field-error" id="err-name">Introduce tu nombre completo</div>
+    </div>
+
+    <div class="field">
+      <label>Institución / Universidad</label>
+      <input type="text" id="reg-org" placeholder="Ej. Universidad de Málaga">
+      <div class="field-error" id="err-org">Introduce tu institución</div>
+    </div>
+
+    <div class="field">
+      <label>Cargo</label>
+      <input type="text" id="reg-role" placeholder="Ej. Directora de OTC">
+      <div class="field-error" id="err-role">Introduce tu cargo</div>
+    </div>
+
+    <div class="field">
+      <label>Email corporativo</label>
+      <input type="email" id="reg-email" placeholder="nombre@universidad.es">
+      <div class="field-error" id="err-email">Usa un email corporativo (no gmail, hotmail, etc.)</div>
+    </div>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="reg-consent">
+      <label for="reg-consent">
+        Autorizo a <strong>DesarrolloIA</strong> a contactarme para enviarme mi informe personalizado y hacerme llegar información sobre sus productos y servicios. Sin spam, baja cuando quieras.
+      </label>
+    </div>
+
+    <button class="btn-primary" onclick="startQuiz()">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+      </svg>
+      Comenzar el diagnóstico
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SCREEN 2: QUIZ
+═══════════════════════════════════════════ -->
+<div class="screen" id="screen-quiz">
+  <div class="quiz-container">
+    <div class="dimension-header">
+      <div class="dimension-number" id="dim-number">Dimensión 1 de 6</div>
+      <h2 class="dimension-title" id="dim-title">—</h2>
+      <p class="dimension-desc" id="dim-desc">—</p>
+    </div>
+
+    <div id="questions-container"></div>
+
+    <div class="quiz-nav">
+      <button class="btn-secondary" id="btn-back" onclick="prevDimension()" style="visibility:hidden">
+        ← Anterior
+      </button>
+      <div style="font-size:0.78rem; color:var(--ink-soft)" id="nav-hint">Responde todas las preguntas para continuar</div>
+      <button class="btn-next" id="btn-next" onclick="nextDimension()" disabled>
+        Siguiente <span>→</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SCORE WIDGET -->
+<div class="score-widget" id="scoreWidget">
+  <div class="score-widget-label">Puntuación actual</div>
+  <div class="score-widget-number">
+    <span id="widgetScore">0</span>
+    <span>/ 100</span>
+  </div>
+  <div class="score-widget-bar">
+    <div class="score-widget-fill" id="widgetFill" style="width:0%"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SCREEN 3: RESULTADO
+═══════════════════════════════════════════ -->
+<div class="screen" id="screen-result">
+  <div class="result-container">
+
+    <div class="result-header">
+      <div class="result-level-badge" id="result-badge">—</div>
+      <div class="result-score-big" id="result-score">0<span>/ 100</span></div>
+      <div class="result-level-name" id="result-level-name">—</div>
+      <p class="result-level-desc" id="result-level-desc">—</p>
+    </div>
+
+    <!-- BARS BY DIMENSION -->
+    <div class="radar-section">
+      <div class="section-label">Análisis por dimensión</div>
+      <div class="section-title">Dónde está tu OTC ahora mismo</div>
+      <div class="dimension-bars" id="dim-bars"></div>
+    </div>
+
+    <!-- CRITICAL ALERTS -->
+    <div class="alerts-section">
+      <div class="section-label">Puntos críticos detectados</div>
+      <div class="section-title">Dónde se está escapando el impacto</div>
+      <div id="alerts-container"></div>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-section">
+      <h3>Tu informe detallado está en camino</h3>
+      <p>
+        Nuestro equipo analizará tus respuestas y te enviará un informe personalizado con recomendaciones concretas para cada punto crítico. Recibirás el informe en tu email en menos de 2 horas.
+      </p>
+      <div class="cta-pills">
+        <div class="cta-pill primary">📩 Informe personalizado por email</div>
+        <div class="cta-pill secondary">🎯 Incluye propuesta de mejora por dimensión</div>
+      </div>
+      <div style="margin-top:24px; position:relative; z-index:1;">
+        <button onclick="showScreen('screen-confirm')" style="background:white; color:var(--ink); border:none; border-radius:8px; padding:13px 28px; font-family:'DM Sans',sans-serif; font-size:0.9rem; font-weight:500; cursor:pointer;">Finalizar diagnóstico →</button>
+      </div>
+    </div>
+
+    <div style="height:24px"></div>
+
+    <div style="text-align:center; font-size:0.78rem; color:var(--ink-soft);">
+      Diagnóstico desarrollado por <strong>DesarrolloIA</strong> · <a href="https://transferai.es" style="color:var(--accent)">transferai.es</a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SCREEN 4: CONFIRM (email enviado)
+═══════════════════════════════════════════ -->
+<div class="screen" id="screen-confirm">
+  <div class="confirm-icon">✓</div>
+  <h2 class="confirm-title">¡Diagnóstico completado!</h2>
+  <p class="confirm-text">
+    Hemos registrado tus resultados. Recibirás tu informe personalizado en <strong id="confirm-email-display">tu email</strong> en menos de 2 horas.
+  </p>
+  <p class="confirm-text" style="font-size:0.82rem; margin-top:8px;">
+    Si tienes cualquier pregunta, encuentra a Carlos o Guillermo en el stand de DesarrolloIA.
+  </p>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATA: PREGUNTAS POR DIMENSIÓN
+// ═══════════════════════════════════════════
+const dimensions = [
+  {
+    id: 'visibilidad',
+    title: 'Visibilidad activa del conocimiento',
+    desc: 'No si tenéis catálogo, sino si ese catálogo trabaja para vosotros y atrae empresas de forma autónoma.',
+    questions: [
+      {
+        id: 'v1',
+        text: '¿Cuántas visitas mensuales recibe vuestra web o portal de transferencia?',
+        hint: 'Pensad en visitas de empresas externas, no del propio personal de la universidad.',
+        options: [
+          { label: 'No tenemos datos / No tenemos portal específico', score: 0 },
+          { label: 'Menos de 200 visitas mensuales', score: 1 },
+          { label: 'Entre 200 y 1.000 visitas mensuales', score: 3 },
+          { label: 'Más de 1.000 visitas y sabemos de dónde vienen', score: 5 },
+        ]
+      },
+      {
+        id: 'v2',
+        text: '¿Las fichas de vuestras tecnologías están escritas para empresas o para académicos?',
+        hint: 'Una ficha para empresa explica qué problema resuelve y qué ahorra. Una ficha académica describe qué investiga.',
+        options: [
+          { label: 'No tenemos fichas de tecnología actualizadas', score: 0 },
+          { label: 'Están escritas en lenguaje técnico/académico', score: 1 },
+          { label: 'Algunas tienen descripción de aplicaciones empresariales', score: 3 },
+          { label: 'Todas incluyen problema que resuelven, sector y estimación de valor', score: 5 },
+        ]
+      },
+      {
+        id: 'v3',
+        text: '¿Cuántas solicitudes espontáneas de colaboración recibisteis el último trimestre de empresas que os encontraron sin que nadie las contactara primero?',
+        hint: 'Sin contar las que vosotros habéis iniciado el contacto.',
+        options: [
+          { label: 'Ninguna o casi ninguna (0-1)', score: 0 },
+          { label: 'Alguna puntual (2-5)', score: 2 },
+          { label: 'Con cierta regularidad (6-15)', score: 4 },
+          { label: 'Flujo constante y creciente (+15)', score: 5 },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'contacto',
+    title: 'Velocidad y calidad del primer contacto',
+    desc: 'El mayor cuello de botella en transferencia es el tiempo entre el interés de una empresa y la primera conversación real.',
+    questions: [
+      {
+        id: 'c1',
+        text: 'Cuando una empresa os escribe interesándose por una tecnología o investigador, ¿cuánto tarda en recibir una respuesta personalizada?',
+        options: [
+          { label: 'Más de una semana', score: 0 },
+          { label: 'Entre 3 y 7 días', score: 1 },
+          { label: 'En 48 horas', score: 3 },
+          { label: 'En menos de 24 horas con protocolo establecido', score: 5 },
+        ]
+      },
+      {
+        id: 'c2',
+        text: '¿Tenéis un protocolo documentado de qué pasa desde que llega una consulta hasta que se celebra la primera reunión?',
+        options: [
+          { label: 'No, cada caso se gestiona según la persona disponible', score: 0 },
+          { label: 'Hay costumbre tácita pero nada documentado', score: 2 },
+          { label: 'Hay un proceso básico documentado', score: 3 },
+          { label: 'Proceso documentado con tiempos, responsables y seguimiento', score: 5 },
+        ]
+      },
+      {
+        id: 'c3',
+        text: 'Del total de consultas recibidas el último año, ¿qué porcentaje llegó a celebrar una reunión real?',
+        hint: 'Si no tenéis el dato exacto, estimad. La mayoría de OTCs se sorprenden de lo bajo que es.',
+        options: [
+          { label: 'No lo hemos medido nunca', score: 0 },
+          { label: 'Menos del 20%', score: 1 },
+          { label: 'Entre el 20% y el 50%', score: 3 },
+          { label: 'Más del 50% y lo monitorizamos', score: 5 },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'matching',
+    title: 'Calidad del matching empresa-investigador',
+    desc: 'El momento donde más transferencia muere: la empresa no encuentra al investigador adecuado, o viceversa, porque nadie hace bien el puente.',
+    questions: [
+      {
+        id: 'm1',
+        text: 'Cuando una empresa viene con una necesidad técnica, ¿cómo se identifica al investigador o tecnología adecuada?',
+        options: [
+          { label: 'El equipo OTC lo busca manualmente según su conocimiento personal', score: 0 },
+          { label: 'Consultamos a varios investigadores hasta encontrar el fit', score: 1 },
+          { label: 'Tenemos base de datos interna aunque es manual', score: 3 },
+          { label: 'Sistema estructurado que permite búsqueda por necesidad empresarial', score: 5 },
+        ]
+      },
+      {
+        id: 'm2',
+        text: '¿Alguna vez habéis perdido una oportunidad porque no sabíais que teníais la tecnología o el investigador que la empresa buscaba?',
+        options: [
+          { label: 'Probablemente sí, más de lo que nos gustaría reconocer', score: 0 },
+          { label: 'Alguna vez, aunque intentamos evitarlo', score: 2 },
+          { label: 'Raramente, tenemos buen conocimiento interno', score: 4 },
+          { label: 'Nunca, tenemos cobertura completa de capacidades', score: 5 },
+        ]
+      },
+      {
+        id: 'm3',
+        text: 'Si el técnico de OTC que gestiona habitualmente las consultas no estuviera, ¿podría otra persona hacer el matching correctamente?',
+        hint: 'Esto mide si el conocimiento está en las personas o en el sistema.',
+        options: [
+          { label: 'No, dependemos completamente de esa persona', score: 0 },
+          { label: 'Con dificultad y perdiendo calidad', score: 1 },
+          { label: 'Sí, aunque con más tiempo del habitual', score: 3 },
+          { label: 'Sí, el conocimiento está documentado y es accesible', score: 5 },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'pipeline',
+    title: 'Seguimiento y gestión del pipeline',
+    desc: 'La mayoría de OTCs tienen muy buena primera reunión. Luego el proyecto muere sin saber exactamente por qué ni en qué momento.',
+    questions: [
+      {
+        id: 'p1',
+        text: '¿Dónde registráis las oportunidades de colaboración activas y su estado actual?',
+        options: [
+          { label: 'En la memoria de las personas / emails dispersos', score: 0 },
+          { label: 'En una hoja de cálculo compartida', score: 2 },
+          { label: 'En una herramienta tipo CRM básico', score: 3 },
+          { label: 'En un sistema estructurado con estados, fechas y responsables', score: 5 },
+        ]
+      },
+      {
+        id: 'p2',
+        text: 'Con empresas que mostraron interés pero no siguieron adelante, ¿hacéis seguimiento proactivo?',
+        options: [
+          { label: 'Generalmente no, esperamos que ellas contacten', score: 0 },
+          { label: 'A veces, si recordamos hacerlo', score: 1 },
+          { label: 'Sí, aunque de forma irregular', score: 3 },
+          { label: 'Sí, con protocolo y calendario definido de reactivación', score: 5 },
+        ]
+      },
+      {
+        id: 'p3',
+        text: '¿Sabéis en qué fase del proceso mueren habitualmente las oportunidades que no llegan a materializarse?',
+        hint: 'Primer contacto, reunión inicial, negociación, firma... ¿en qué punto se pierden más?',
+        options: [
+          { label: 'No lo hemos analizado nunca', score: 0 },
+          { label: 'Tenemos intuición pero sin datos', score: 1 },
+          { label: 'Lo sabemos aproximadamente', score: 3 },
+          { label: 'Lo monitorizamos con datos y hemos actuado sobre ello', score: 5 },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'valorizacion',
+    title: 'Valorización y comunicación de impacto',
+    desc: '¿Sabéis vender vuestro I+D en términos de negocio, o solo comunicáis lo que investigáis?',
+    questions: [
+      {
+        id: 'val1',
+        text: 'Cuando presentáis una tecnología a una empresa, ¿en qué términos la describís principalmente?',
+        options: [
+          { label: 'Metodología, publicaciones y logros académicos', score: 0 },
+          { label: 'Características técnicas de la solución', score: 1 },
+          { label: 'Problema que resuelve y sector donde aplica', score: 3 },
+          { label: 'ROI estimado, ahorro de costes o ventaja competitiva', score: 5 },
+        ]
+      },
+      {
+        id: 'val2',
+        text: '¿Tenéis casos de éxito de colaboraciones anteriores documentados y con resultados cuantificados?',
+        options: [
+          { label: 'No tenemos nada documentado', score: 0 },
+          { label: 'Tenemos algunos casos pero sin cuantificar el impacto', score: 1 },
+          { label: 'Tenemos varios casos con resultados aproximados', score: 3 },
+          { label: 'Casos documentados con métricas, usables en presentaciones', score: 5 },
+        ]
+      },
+      {
+        id: 'val3',
+        text: '¿El equipo OTC ha recibido formación en valorización de tecnología, negociación con empresas o marketing B2B en los últimos 2 años?',
+        options: [
+          { label: 'No, el equipo tiene perfil principalmente académico/técnico', score: 0 },
+          { label: 'Alguna formación puntual no sistemática', score: 2 },
+          { label: 'Formación estructurada en alguna de estas áreas', score: 3 },
+          { label: 'Formación continua en todas estas áreas con evaluación', score: 5 },
+        ]
+      },
+    ]
+  },
+  {
+    id: 'ia',
+    title: 'Inteligencia, IA y aprendizaje del sistema',
+    desc: '¿Vuestra OTC mejora sola con el tiempo o depende de quién esté al frente en cada momento?',
+    questions: [
+      {
+        id: 'ia1',
+        text: '¿Qué métricas de transferencia medís y reportáis regularmente a dirección?',
+        options: [
+          { label: 'Solo patentes registradas y proyectos firmados', score: 0 },
+          { label: 'Añadimos ingresos generados por licencias', score: 1 },
+          { label: 'Métricas de proceso: contactos, reuniones, tiempo de cierre', score: 3 },
+          { label: 'Dashboard completo con funnel, conversión y tendencias', score: 5 },
+        ]
+      },
+      {
+        id: 'ia2',
+        text: '¿Tenéis alguna herramienta de IA integrada en algún punto de vuestro proceso de transferencia?',
+        options: [
+          { label: 'No usamos ninguna herramienta de IA', score: 0 },
+          { label: 'Usamos IA de forma personal pero no en procesos oficiales', score: 1 },
+          { label: 'Alguna herramienta piloto en fase de prueba', score: 3 },
+          { label: 'IA integrada en uno o más procesos clave de transferencia', score: 5 },
+        ]
+      },
+      {
+        id: 'ia3',
+        text: '¿Habéis pedido feedback sistemático a las empresas con las que habéis colaborado para mejorar vuestros procesos?',
+        options: [
+          { label: 'No, el feedback llega de forma informal si llega', score: 0 },
+          { label: 'Alguna vez de forma puntual', score: 1 },
+          { label: 'Tenemos encuesta post-colaboración pero no siempre la aplicamos', score: 3 },
+          { label: 'Encuesta sistemática con análisis de resultados y mejoras aplicadas', score: 5 },
+        ]
+      },
+    ]
+  },
+];
+
+// ═══════════════════════════════════════════
+// LEVELS
+// ═══════════════════════════════════════════
+const levels = [
+  {
+    min: 0, max: 25,
+    name: 'OTC Tradicional',
+    class: 'level-0',
+    emoji: '🔴',
+    desc: 'Vuestra OTC funciona principalmente con relaciones personales y procesos manuales. Tenéis conocimiento valioso que apenas llega a las empresas. La transferencia depende de quién esté presente, no del sistema. Estáis en riesgo de quedar fuera del ecosistema de innovación digital que está acelerando en toda Europa.',
+  },
+  {
+    min: 26, max: 50,
+    name: 'OTC en Transición',
+    class: 'level-1',
+    emoji: '🟡',
+    desc: 'Tenéis algunas piezas digitales pero sin integración real. La transferencia todavía depende demasiado de personas clave y no está sistematizada. Estáis en el momento crítico donde invertir en tecnología puede multiplicar vuestro impacto sin aumentar el equipo.',
+  },
+  {
+    min: 51, max: 75,
+    name: 'OTC Digital',
+    class: 'level-2',
+    emoji: '🔵',
+    desc: 'Buenos procesos y herramientas digitales en varios frentes, pero el salto a la IA todavía está pendiente. Sois eficientes pero no escalables. El siguiente nivel es hacer que vuestro conocimiento trabaje para vosotros de forma autónoma, 24 horas al día, en más de 60 idiomas.',
+  },
+  {
+    min: 76, max: 100,
+    name: 'OTC de Vanguardia',
+    class: 'level-3',
+    emoji: '🟢',
+    desc: 'Referentes en eficiencia y accesibilidad dentro del sistema de transferencia español. El reto ahora es mantener la ventaja, escalar sin crecer en costes y convertiros en modelo para el ecosistema. ¿Estáis midiendo el ROI real de vuestra digitalización?',
+  },
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let userData = {};
+let answers = {};
+let currentDim = 0;
+
+// ═══════════════════════════════════════════
+// REGISTER VALIDATION
+// ═══════════════════════════════════════════
+const FREE_DOMAINS = ['gmail','hotmail','yahoo','outlook','icloud','proton','gmx','live','msn'];
+
+function isPersonalEmail(email) {
+  const domain = email.split('@')[1]?.split('.')[0]?.toLowerCase();
+  return FREE_DOMAINS.includes(domain);
+}
+
+function startQuiz() {
+  const name = document.getElementById('reg-name').value.trim();
+  const org = document.getElementById('reg-org').value.trim();
+  const role = document.getElementById('reg-role').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const consent = document.getElementById('reg-consent').checked;
+
+  let valid = true;
+
+  const setErr = (id, errId, show) => {
+    document.getElementById(id).classList.toggle('error', show);
+    document.getElementById(errId).classList.toggle('visible', show);
+    if (show) valid = false;
+  };
+
+  setErr('reg-name', 'err-name', !name);
+  setErr('reg-org', 'err-org', !org);
+  setErr('reg-role', 'err-role', !role);
+
+  const emailInvalid = !email || !email.includes('@') || isPersonalEmail(email);
+  setErr('reg-email', 'err-email', emailInvalid);
+
+  if (!consent) {
+    alert('Necesitas autorizar el contacto para poder enviarte el informe.');
+    valid = false;
+  }
+
+  if (!valid) return;
+
+  userData = { name, org, role, email, timestamp: new Date().toISOString() };
+  showScreen('screen-quiz');
+  document.getElementById('scoreWidget').classList.add('visible');
+  renderDimension(0);
+}
+
+// ═══════════════════════════════════════════
+// QUIZ LOGIC
+// ═══════════════════════════════════════════
+function renderDimension(idx) {
+  const dim = dimensions[idx];
+
+  document.getElementById('dim-number').textContent = `Dimensión ${idx + 1} de ${dimensions.length}`;
+  document.getElementById('dim-title').textContent = dim.title;
+  document.getElementById('dim-desc').textContent = dim.desc;
+
+  const container = document.getElementById('questions-container');
+  container.innerHTML = '';
+
+  dim.questions.forEach((q, qi) => {
+    const block = document.createElement('div');
+    block.className = 'question-block fade-up';
+    block.style.animationDelay = `${qi * 0.08}s`;
+
+    let hintHTML = q.hint ? `<p class="question-hint">💡 ${q.hint}</p>` : '';
+
+    block.innerHTML = `
+      <p class="question-text">${q.text}</p>
+      ${hintHTML}
+      <div class="options-grid" id="opts-${q.id}">
+        ${q.options.map((opt, oi) => `
+          <button class="option-btn ${answers[q.id] === oi ? 'selected' : ''}"
+                  onclick="selectOption('${q.id}', ${oi}, ${opt.score}, this)">
+            <span class="option-marker">${String.fromCharCode(65+oi)}</span>
+            <span class="option-label">${opt.label}</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+    container.appendChild(block);
+  });
+
+  updateNavButtons();
+  updateProgress();
+  updateScoreWidget();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function selectOption(qId, optIdx, score, btn) {
+  // deselect siblings
+  btn.closest('.options-grid').querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+
+  answers[qId] = { optIdx, score };
+  updateNavButtons();
+  updateScoreWidget();
+}
+
+function dimensionComplete(idx) {
+  return dimensions[idx].questions.every(q => answers[q.id] !== undefined);
+}
+
+function updateNavButtons() {
+  const complete = dimensionComplete(currentDim);
+  document.getElementById('btn-next').disabled = !complete;
+  document.getElementById('btn-back').style.visibility = currentDim > 0 ? 'visible' : 'hidden';
+  document.getElementById('nav-hint').textContent = complete
+    ? (currentDim < dimensions.length - 1 ? 'Continúa a la siguiente dimensión' : 'Completa el diagnóstico')
+    : 'Responde todas las preguntas para continuar';
+}
+
+function nextDimension() {
+  if (currentDim < dimensions.length - 1) {
+    currentDim++;
+    renderDimension(currentDim);
+  } else {
+    showResults();
+  }
+}
+
+function prevDimension() {
+  if (currentDim > 0) {
+    currentDim--;
+    renderDimension(currentDim);
+  }
+}
+
+function getCurrentScore() {
+  let total = 0;
+  let maxPossible = 0;
+  dimensions.forEach(dim => {
+    dim.questions.forEach(q => {
+      const maxOpt = Math.max(...q.options.map(o => o.score));
+      maxPossible += maxOpt;
+      if (answers[q.id]) total += answers[q.id].score;
+    });
+  });
+  return Math.round((total / maxPossible) * 100);
+}
+
+function getDimScore(dim) {
+  let score = 0;
+  let maxPossible = 0;
+  dim.questions.forEach(q => {
+    const maxOpt = Math.max(...q.options.map(o => o.score));
+    maxPossible += maxOpt;
+    if (answers[q.id]) score += answers[q.id].score;
+  });
+  return Math.round((score / maxPossible) * 100);
+}
+
+function updateProgress() {
+  const answeredDims = dimensions.filter((_, i) => i < currentDim).length;
+  const pct = ((answeredDims) / dimensions.length) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function updateScoreWidget() {
+  const score = getCurrentScore();
+  document.getElementById('widgetScore').textContent = score;
+  document.getElementById('widgetFill').style.width = score + '%';
+}
+
+// ═══════════════════════════════════════════
+// RESULTS
+// ═══════════════════════════════════════════
+function showResults() {
+  const totalScore = getCurrentScore();
+  const level = levels.find(l => totalScore >= l.min && totalScore <= l.max) || levels[0];
+
+  // badge
+  const badge = document.getElementById('result-badge');
+  badge.textContent = `${level.emoji} ${level.name}`;
+  badge.className = `result-level-badge ${level.class}`;
+
+  document.getElementById('result-score').innerHTML = `${totalScore}<span>/ 100</span>`;
+  document.getElementById('result-level-name').textContent = level.name;
+  document.getElementById('result-level-desc').textContent = level.desc;
+
+  // dimension bars
+  const barsContainer = document.getElementById('dim-bars');
+  barsContainer.innerHTML = '';
+
+  const dimColors = ['#1a5c8a','#c4873a','#1a7a5a','#7a3ab8','#b84c2a','#2b7bb5'];
+
+  dimensions.forEach((dim, i) => {
+    const score = getDimScore(dim);
+    const row = document.createElement('div');
+    row.className = 'dim-bar-row';
+    row.innerHTML = `
+      <span class="dim-bar-label">${dim.title}</span>
+      <div class="dim-bar-track">
+        <div class="dim-bar-fill" style="width:0%; background:${dimColors[i]}" data-target="${score}"></div>
+      </div>
+      <span class="dim-bar-score">${score}</span>
+    `;
+    barsContainer.appendChild(row);
+  });
+
+  // alerts
+  const alertsContainer = document.getElementById('alerts-container');
+  alertsContainer.innerHTML = '';
+  const alerts = generateAlerts(totalScore);
+  alerts.forEach(alert => {
+    const card = document.createElement('div');
+    card.className = `alert-card ${alert.severity}`;
+    card.innerHTML = `
+      <div class="alert-icon">${alert.icon}</div>
+      <div class="alert-content">
+        <h4>${alert.title}</h4>
+        <p>${alert.text}</p>
+      </div>
+    `;
+    alertsContainer.appendChild(card);
+  });
+
+  showScreen('screen-result');
+  document.getElementById('progressFill').style.width = '100%';
+
+  // animate bars
+  setTimeout(() => {
+    document.querySelectorAll('.dim-bar-fill').forEach(bar => {
+      bar.style.width = bar.dataset.target + '%';
+    });
+  }, 300);
+
+  // send notification
+  sendNotification(totalScore);
+}
+
+function generateAlerts(totalScore) {
+  const alerts = [];
+
+  // Find 3 lowest scoring dimensions
+  const dimScores = dimensions.map(dim => ({ dim, score: getDimScore(dim) }));
+  dimScores.sort((a, b) => a.score - b.score);
+  const worst = dimScores.slice(0, 3);
+
+  const alertDefs = {
+    visibilidad: {
+      icon: '👁️',
+      title: 'Baja visibilidad espontánea',
+      text: 'Las empresas no encuentran vuestras tecnologías por sí solas. Esto significa que toda la transferencia depende de que vosotros busquéis activamente los contactos, lo que limita el volumen posible.',
+      severity: 'high'
+    },
+    contacto: {
+      icon: '⏱️',
+      title: 'Fricción en el primer contacto',
+      text: 'Los tiempos de respuesta o la falta de protocolo están haciendo que empresas interesadas pierdan el momentum antes de la primera reunión. En innovación, la velocidad de respuesta es parte del producto.',
+      severity: ''
+    },
+    matching: {
+      icon: '🔗',
+      title: 'Matching dependiente de personas',
+      text: 'El conocimiento sobre qué investigadores o tecnologías existen está en las personas, no en el sistema. Esto crea un cuello de botella invisible que limita la escala y genera oportunidades perdidas.',
+      severity: ''
+    },
+    pipeline: {
+      icon: '📉',
+      title: 'Pipeline no gestionado',
+      text: 'Sin seguimiento estructurado, las oportunidades mueren de forma silenciosa en algún punto del proceso. La mayoría de OTCs no saben cuántas colaboraciones han perdido ni en qué momento.',
+      severity: 'medium'
+    },
+    valorizacion: {
+      icon: '💼',
+      title: 'Lenguaje académico vs. empresarial',
+      text: 'Vuestro I+D se comunica en términos de investigación en lugar de términos de negocio. Las empresas no compran tecnología; compran soluciones a problemas concretos con ROI estimable.',
+      severity: 'medium'
+    },
+    ia: {
+      icon: '🤖',
+      title: 'Sin escalabilidad digital',
+      text: 'Sin métricas o herramientas de IA, el sistema no aprende ni mejora. El volumen de transferencia que podéis gestionar está limitado por el número de personas en el equipo.',
+      severity: 'info'
+    }
+  };
+
+  worst.forEach(({ dim }) => {
+    if (alertDefs[dim.id]) {
+      alerts.push(alertDefs[dim.id]);
+    }
+  });
+
+  return alerts.slice(0, 3);
+}
+
+// ═══════════════════════════════════════════
+// NOTIFICATION TO TEAM
+// ═══════════════════════════════════════════
+async function sendNotification(totalScore) {
+  // ─── Construir resumen detallado ───
+  let resumenDimensiones = '';
+  dimensions.forEach(dim => {
+    const score = getDimScore(dim);
+    resumenDimensiones += `\n📊 ${dim.title}: ${score}/100\n`;
+    dim.questions.forEach(q => {
+      const ans = answers[q.id];
+      if (ans) {
+        const optLabel = q.options[ans.optIdx].label;
+        resumenDimensiones += `   · ${q.text}\n     → ${optLabel} (${ans.score} pts)\n`;
+      }
+    });
+  });
+
+  const level = levels.find(l => totalScore >= l.min && totalScore <= l.max) || levels[0];
+
+  // ─── Payload para Formspree ───
+  const payload = {
+    // Campos principales (aparecen limpios en el email de Formspree)
+    _subject: `[TransferAI Transfiere] ${userData.name} · ${userData.org} · ${totalScore}/100`,
+    nombre:        userData.name,
+    institucion:   userData.org,
+    cargo:         userData.role,
+    email_lead:    userData.email,
+    fecha:         new Date().toLocaleString('es-ES'),
+    puntuacion_total: `${totalScore} / 100`,
+    nivel_madurez: level.name,
+
+    // Scores por dimensión en campos separados para facilitar lectura
+    dim_visibilidad:   `${getDimScore(dimensions[0])}/100`,
+    dim_contacto:      `${getDimScore(dimensions[1])}/100`,
+    dim_matching:      `${getDimScore(dimensions[2])}/100`,
+    dim_pipeline:      `${getDimScore(dimensions[3])}/100`,
+    dim_valorizacion:  `${getDimScore(dimensions[4])}/100`,
+    dim_ia:            `${getDimScore(dimensions[5])}/100`,
+
+    // Respuestas completas en un campo de texto
+    respuestas_detalladas: resumenDimensiones,
+  };
+
+  // ─── Guardar en localStorage como backup ───
+  const leads = JSON.parse(localStorage.getItem('transferai_leads') || '[]');
+  leads.push({ ...userData, score: totalScore, level: level.name, time: new Date().toISOString() });
+  localStorage.setItem('transferai_leads', JSON.stringify(leads));
+
+  // ─── Enviar a Formspree ───
+  try {
+    const res = await fetch('https://formspree.io/f/mbdaalze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      console.warn('Formspree respondió con error:', res.status);
+      // Fallback silencioso: el lead ya está en localStorage
+    }
+  } catch (err) {
+    console.warn('Error enviando a Formspree:', err);
+    // El lead sigue guardado en localStorage
+  }
+}
+
+// ═══════════════════════════════════════════
+// SCREEN MANAGEMENT
+// ═══════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (id === 'screen-confirm') {
+    document.getElementById('confirm-email-display').textContent = userData.email;
+  }
+}
+
+// ═══════════════════════════════════════════
+// ADMIN: VER LEADS GUARDADOS (Ctrl+Shift+L)
+// ═══════════════════════════════════════════
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key === 'L') {
+    const leads = JSON.parse(localStorage.getItem('transferai_leads') || '[]');
+    if (leads.length === 0) {
+      alert('No hay leads registrados todavía.');
+      return;
+    }
+    let output = `LEADS REGISTRADOS (${leads.length})\n${'='.repeat(40)}\n\n`;
+    leads.forEach((l, i) => {
+      output += `${i+1}. ${l.name} | ${l.org} | ${l.email} | Score: ${l.score}/100 | ${l.time}\n`;
+    });
+    alert(output);
+  }
+  // Ctrl+Shift+C = clear leads
+  if (e.ctrlKey && e.shiftKey && e.key === 'C') {
+    if (confirm('¿Borrar todos los leads guardados?')) {
+      localStorage.removeItem('transferai_leads');
+      alert('Leads borrados.');
+    }
+  }
+});
+</script>
+</body>
+</html>
